@@ -1,0 +1,35 @@
+# Configuración
+
+Guía simple para preparar el proyecto en la nube.
+
+## Regla de seguridad
+- No subir claves ni archivos `.env` a GitHub.
+- Las claves se guardan en los paneles de cada servicio.
+
+## Servicios en la nube
+- GitHub: guarda el código.
+- Neon: guarda la base de datos.
+- Auth0: maneja el acceso de usuarios.
+- Vercel: publica la web.
+- Servidor en la nube (VPS): ejecuta la API y el modelo.
+
+## Variables del frontend
+Ver `frontend/.env.example`.
+- `NEXT_PUBLIC_API_URL`: dirección de la API.
+- `NEXT_PUBLIC_AUTH0_DOMAIN`: dominio de Auth0.
+- `NEXT_PUBLIC_AUTH0_CLIENT_ID`: ID de la aplicación web en Auth0.
+- `NEXT_PUBLIC_AUTH0_AUDIENCE`: identificador de la API en Auth0.
+- `NEXT_PUBLIC_AUTH0_CALLBACK_URL`: URL de la web para volver después de iniciar sesión.
+
+## Variables del backend
+Ver `backend/.env.example`.
+- `PORT`: puerto del servidor.
+- `FRONTEND_URL`: URL permitida de la web.
+- `DATABASE_URL`: conexión a la base de datos.
+- `AUTH0_DOMAIN`, `AUTH0_AUDIENCE`, `AUTH0_ISSUER_BASE_URL`: datos de Auth0.
+- `OLLAMA_BASE_URL`: dirección del servicio del modelo.
+- `OLLAMA_MODEL`: modelo a usar.
+
+## Mensajes para usuarios
+- Los mensajes que ve el usuario deben ser claros y normales.
+- Los detalles técnicos se guardan en registros internos para soporte.
