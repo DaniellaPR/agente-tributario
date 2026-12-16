@@ -5,6 +5,7 @@ Guía simple para preparar el proyecto en la nube.
 ## Regla de seguridad
 - No subir claves ni archivos `.env` a GitHub.
 - Las claves se guardan en los paneles de cada servicio.
+- La conexión de base de datos (`DATABASE_URL`) solo va en variables de entorno del backend.
 
 ## Servicios en la nube
 - GitHub: guarda el código.
@@ -29,6 +30,8 @@ Ver `backend/.env.example`.
 - `AUTH0_DOMAIN`, `AUTH0_AUDIENCE`, `AUTH0_ISSUER_BASE_URL`: datos de Auth0.
 - `OLLAMA_BASE_URL`: dirección del servicio del modelo.
 - `OLLAMA_MODEL`: modelo a usar.
+- `MAX_CONTEXT_CHUNKS`: cantidad de fragmentos de contexto a usar.
+- `REQUEST_TIMEOUT_MS`: tiempo máximo de espera.
 
 ## Mensajes para usuarios
 - Los mensajes que ve el usuario deben ser claros y normales.
