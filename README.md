@@ -1,6 +1,6 @@
-# Agente tributario
+# Tax.IA
 
-Asistente web para responder consultas tributarias usando información de fuentes oficiales.
+Asistente web para responder consultas tributarias del Perú usando información de fuentes oficiales.
 
 ## Qué hace
 - Responde preguntas sobre temas tributarios con lenguaje claro.

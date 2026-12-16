@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.db import db_ping
-from app.routers import chat, ingest, sources
+from app.routers import calendar, chat, documents, ingest, sources, summary
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("agente-tributario")
@@ -81,3 +81,6 @@ def health():
 app.include_router(sources.router, prefix="/api")
 app.include_router(chat.router, prefix="/api")
 app.include_router(ingest.router, prefix="/api")
+app.include_router(documents.router, prefix="/api")
+app.include_router(calendar.router, prefix="/api")
+app.include_router(summary.router, prefix="/api")

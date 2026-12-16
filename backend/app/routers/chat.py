@@ -17,7 +17,7 @@ class ChatRequest(BaseModel):
     conversation_id: int | None = None
 
 
-def _find_relevant_chunks(conn, question: str, limit: int) -> list[dict[str, Any]]:
+def _find_relevant_chunks(conn, question: str, limit: int, user_id: int | None) -> list[dict[str, Any]]:
     # Búsqueda simple por texto sobre el contenido guardado.
     # (Cuando haya embeddings disponibles, se puede mejorar a búsqueda semántica.)
     raw_terms = [t.strip() for t in question.replace("?", " ").replace(",", " ").replace(".", " ").split()]
@@ -35,18 +35,24 @@ def _find_relevant_chunks(conn, question: str, limit: int) -> list[dict[str, Any
     if not where_parts:
         params.append(f"%{question.strip()[:120]}%")
 
-    params.extend([limit])
+    params.extend([user_id, user_id, limit])
 
     with conn.cursor() as cur:
         cur.execute(
             f"""
             SELECT c.id, c.content, c.document_id, d.title AS document_title, d.url AS document_url,
-                   s.name AS source_name, s.url AS source_url, d.fetched_at
+                   COALESCE(s.name, 'Documento subido') AS source_name,
+                   COALESCE(s.url, d.url) AS source_url,
+                   d.fetched_at,
+                   d.origin
             FROM chunks c
             JOIN documents d ON d.id = c.document_id
-            JOIN sources s ON s.id = c.source_id
-            WHERE s.is_active = TRUE
-              AND d.is_active = TRUE
+            LEFT JOIN sources s ON s.id = c.source_id
+            WHERE d.is_active = TRUE
+              AND (
+                    (d.origin = 'source' AND s.is_active = TRUE)
+                    OR (d.origin = 'upload' AND (%s IS NOT NULL AND d.owner_user_id = %s))
+              )
               AND ({where_sql})
             ORDER BY d.fetched_at DESC
             LIMIT %s
