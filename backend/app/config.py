@@ -21,10 +21,13 @@ class Settings(BaseSettings):
     # Modelo (Ollama / Qwen3)
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3:8b"
+    ollama_embed_model: str = "nomic-embed-text"
 
     # Ajustes
     max_context_chunks: int = 6
     request_timeout_ms: int = 30000
+    max_ingest_pages_per_source: int = 12
+    max_chunk_chars: int = 1800
 
 
 settings = Settings()

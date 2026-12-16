@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from app.auth import get_current_user
 from app.config import settings
 from app.db import get_conn
+from app.services.chat import generate_answer
 
 router = APIRouter(tags=["chat"])
 
@@ -17,11 +18,28 @@ class ChatRequest(BaseModel):
 
 
 def _find_relevant_chunks(conn, question: str, limit: int) -> list[dict[str, Any]]:
-    # Búsqueda simple por texto (base lista). La búsqueda semántica se activa al cargar documentos con embeddings.
-    pattern = f"%{question.strip()[:200]}%"
+    # Búsqueda simple por texto sobre el contenido guardado.
+    # (Cuando haya embeddings disponibles, se puede mejorar a búsqueda semántica.)
+    raw_terms = [t.strip() for t in question.replace("?", " ").replace(",", " ").replace(".", " ").split()]
+    terms = [t for t in raw_terms if len(t) >= 4][:5]
+    if not terms:
+        terms = [question.strip()[:60]]
+
+    where_parts = []
+    params: list[Any] = []
+    for term in terms:
+        where_parts.append("c.content ILIKE %s")
+        params.append(f"%{term}%")
+
+    where_sql = " OR ".join(where_parts) if where_parts else "c.content ILIKE %s"
+    if not where_parts:
+        params.append(f"%{question.strip()[:120]}%")
+
+    params.extend([limit])
+
     with conn.cursor() as cur:
         cur.execute(
-            """
+            f"""
             SELECT c.id, c.content, c.document_id, d.title AS document_title, d.url AS document_url,
                    s.name AS source_name, s.url AS source_url, d.fetched_at
             FROM chunks c
@@ -29,11 +47,11 @@ def _find_relevant_chunks(conn, question: str, limit: int) -> list[dict[str, Any
             JOIN sources s ON s.id = c.source_id
             WHERE s.is_active = TRUE
               AND d.is_active = TRUE
-              AND c.content ILIKE %s
+              AND ({where_sql})
             ORDER BY d.fetched_at DESC
             LIMIT %s
             """,
-            (pattern, limit),
+            params,
         )
         return cur.fetchall()
 
@@ -98,8 +116,7 @@ def chat(payload: ChatRequest, user: dict[str, Any] = Depends(get_current_user))
             )
             sources: list[dict[str, Any]] = []
         else:
-            # Respuesta segura basada en evidencia encontrada (sin inventar).
-            # La redacción con modelo se conectará cuando el servicio de IA esté configurado.
+            # Respuesta basada en evidencia encontrada (sin inventar).
             sources = []
             seen = set()
             for c in chunks:
@@ -115,10 +132,15 @@ def chat(payload: ChatRequest, user: dict[str, Any] = Depends(get_current_user))
                         "fetched_at": c["fetched_at"].isoformat() if c["fetched_at"] else None,
                     }
                 )
-            answer = (
-                "Encontré información relacionada en las fuentes cargadas, pero todavía no tengo suficiente contexto procesado para darte una respuesta completa con seguridad. "
-                "Te dejo las fuentes relacionadas para que puedas revisarlas:"
-            )
+
+            model_answer = generate_answer(question, chunks)
+            if model_answer:
+                answer = model_answer
+            else:
+                answer = (
+                    "Encontré información relacionada en las fuentes cargadas, pero no pude redactar una respuesta completa en este momento. "
+                    "Te comparto las fuentes relacionadas para que puedas revisarlas:"
+                )
 
         with conn.cursor() as cur:
             cur.execute(
