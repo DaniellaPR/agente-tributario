@@ -10,6 +10,7 @@ from app.auth import get_current_user
 from app.config import settings
 from app.db import get_conn
 from app.services.chat import generate_answer
+from app.services.cronograma import resolve_cronograma
 from app.services.embeddings import get_embedding, vector_literal
 
 router = APIRouter(tags=["chat"])
@@ -263,14 +264,31 @@ def chat(payload: ChatRequest, user: dict[str, Any] = Depends(get_current_user))
                     }
                 )
 
-            model_answer = generate_answer(question, chunks)
-            if model_answer:
-                answer = model_answer
+            # Para cronogramas la fecha se lee directo de la tabla: el modelo suele
+            # confundir columnas o filas y puede dar una fecha equivocada.
+            resolved = resolve_cronograma(question, chunks)
+            if resolved:
+                answer = resolved["answer"]
+                c = resolved["chunk"]
+                url = c.get("document_url") or c.get("source_url")
+                sources = [
+                    {
+                        "name": c.get("source_name"),
+                        "url": url,
+                        "document_title": c.get("document_title"),
+                        "fetched_at": c["fetched_at"].isoformat() if c.get("fetched_at") else None,
+                    }
+                ]
+                print("[chat] fecha tomada directamente del cronograma de SUNAT")
             else:
-                answer = (
-                    "Encontré información relacionada en las fuentes cargadas, pero no pude redactar una respuesta completa en este momento. "
-                    "Te comparto las fuentes relacionadas para que puedas revisarlas:"
-                )
+                model_answer = generate_answer(question, chunks)
+                if model_answer:
+                    answer = model_answer
+                else:
+                    answer = (
+                        "Encontré información relacionada en las fuentes cargadas, pero no pude redactar una respuesta completa en este momento. "
+                        "Te comparto las fuentes relacionadas para que puedas revisarlas:"
+                    )
 
         with conn.cursor() as cur:
             cur.execute(
