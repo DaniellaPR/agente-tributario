@@ -23,6 +23,10 @@ Ver `frontend/.env.example`.
 - `NEXT_PUBLIC_AUTH0_AUDIENCE`: identificador de la API en Auth0.
 - `NEXT_PUBLIC_AUTH0_CALLBACK_URL`: URL de la web para volver después de iniciar sesión.
 
+En desarrollo local, si `NEXT_PUBLIC_API_URL` está vacía, el frontend usa `http://localhost:8000`.
+En producción, configura `NEXT_PUBLIC_API_URL` con la URL pública del backend en el panel del frontend
+y vuelve a desplegarlo; Next.js incorpora las variables `NEXT_PUBLIC_*` durante la compilación.
+
 ## Variables del backend
 Ver `backend/.env.example`.
 - `PORT`: puerto del servidor.

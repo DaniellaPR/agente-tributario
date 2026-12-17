@@ -5,10 +5,13 @@ export async function apiFetch<T = unknown>(
   options: RequestInit = {},
   getToken?: () => Promise<string | undefined>,
 ): Promise<T> {
-  const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+  const configuredBase = process.env.NEXT_PUBLIC_API_URL || "";
+  // In local development, use the backend's default port when no URL is set.
+  const baseUrl = configuredBase || (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "");
+  const base = baseUrl.replace(/\/$/, "");
   if (!base) {
     console.warn("[config] Falta NEXT_PUBLIC_API_URL");
-    throw new Error("No se pudo conectar con el servicio. Intenta de nuevo en un momento.");
+    throw new Error("Falta configurar la dirección del servicio. Configura NEXT_PUBLIC_API_URL y vuelve a intentarlo.");
   }
 
   const headers = new Headers(options.headers || {});
@@ -16,12 +19,8 @@ export async function apiFetch<T = unknown>(
   if (!isForm && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
 
   if (getToken) {
-    try {
-      const token = await getToken();
-      if (token) headers.set("Authorization", `Bearer ${token}`);
-    } catch {
-      // sin token: la API devolverá un mensaje claro
-    }
+    const token = await getToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
   }
 
   const res = await fetch(`${base}${path}`, { ...options, headers });

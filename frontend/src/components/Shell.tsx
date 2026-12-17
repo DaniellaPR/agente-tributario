@@ -88,11 +88,7 @@ export function Shell() {
 
   const token = useCallback(async () => {
     if (!isAuthenticated) return undefined;
-    try {
-      return await getAccessTokenSilently();
-    } catch {
-      return undefined;
-    }
+    return await getAccessTokenSilently();
   }, [getAccessTokenSilently, isAuthenticated]);
 
   const click = () => soundOn && uiSound.click();
