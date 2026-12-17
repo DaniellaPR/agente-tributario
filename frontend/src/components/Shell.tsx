@@ -266,49 +266,43 @@ export function Shell() {
 
   return (
     <div className={`app-shell ${collapsed ? "collapsed" : ""}`}>
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark">T</div>
-          {!collapsed && <div className="brand-name">Tax<span>.IA</span></div>}
+            <aside className="sidebar">
+        <div className="sidebar-top">
+          <div className="brand">
+            <div className="brand-mark">T</div>
+            {!collapsed && <div className="brand-name">Tax<span>.IA</span></div>}
+          </div>
+          <button className="new-chat-btn" onClick={newChat} title="Nuevo chat">
+            <FolderPlus size={20} /> {!collapsed && "Nuevo chat"}
+          </button>
         </div>
-
-        <button className="new-chat-btn" onClick={newChat} title="Nuevo chat">
-          <FolderPlus size={20} /> {!collapsed && "Nuevo chat"}
-        </button>
-
-        <div>
-          {!collapsed && <div className="nav-section-title">ASISTENTE</div>}
-          <div className="nav-list">
-            {navItems.map((item) => (
-              <button
-                key={item.key}
-                className={`nav-item ${view === item.key ? "active" : ""} ${item.muted ? "muted" : ""}`}
-                onClick={() => openView(item.key)}
-                title={item.label}
-              >
-                {item.icon} {!collapsed && item.label}
-              </button>
-            ))}
+        <div className="sidebar-middle">
+          <div>
+            {!collapsed && <div className="nav-section-title">ASISTENTE</div>}
+            <div className="nav-list">
+              {navItems.map((item) => (
+                <button key={item.key} className={`nav-item ${view === item.key ? "active" : ""} ${item.muted ? "muted" : ""}`} onClick={() => openView(item.key)} title={item.label}>
+                  {item.icon} {!collapsed && item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            {!collapsed && <div className="nav-section-title">HISTORIAL</div>}
+            <div className="nav-list">
+              {messages.length > 0 ? (
+                <button className="nav-item" onClick={() => openView("chat")} title="Conversacion actual">
+                  <MessageCircle size={18} /> {!collapsed && "Conversacion actual"}
+                </button>
+              ) : (
+                !collapsed && <div className="muted" style={{ padding: "8px 12px", fontSize: 13 }}>Tus chats apareceran aqui.</div>
+              )}
+            </div>
           </div>
         </div>
-
-        <div>
-          {!collapsed && <div className="nav-section-title">HISTORIAL</div>}
-          <div className="nav-list">
-            {messages.length > 0 ? (
-              <button className="nav-item" onClick={() => openView("chat")} title="Conversación actual">
-                <MessageCircle size={18} /> {!collapsed && "Conversación actual"}
-              </button>
-            ) : (
-              !collapsed && <div className="muted" style={{ padding: "8px 12px", fontSize: 13 }}>Tus chats aparecerán aquí.</div>
-            )}
-          </div>
-        </div>
-
-        <div className="sidebar-spacer" />
-        <div className="nav-list sidebar-footer">
-          <button className="nav-item" onClick={() => openView("configuracion")} title="Configuración">
-            <Settings size={18} /> {!collapsed && "Configuración"}
+        <div className="sidebar-bottom">
+          <button className="nav-item" onClick={() => openView("configuracion")} title="Configuracion">
+            <Settings size={18} /> {!collapsed && "Configuracion"}
           </button>
           <button className="nav-item" onClick={() => setSoundOn((s) => !s)} title={soundOn ? "Desactivar sonidos" : "Activar sonidos"}>
             {soundOn ? <Volume2 size={18} /> : <VolumeX size={18} />} {!collapsed && (soundOn ? "Sonidos activos" : "Sonidos apagados")}
