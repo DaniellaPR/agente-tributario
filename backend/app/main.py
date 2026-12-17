@@ -33,11 +33,27 @@ app.add_middleware(
 )
 
 
+def _error_headers(request: Request) -> dict[str, str]:
+    """Asegura que el navegador pueda leer los mensajes de error."""
+    origin = request.headers.get("origin", "")
+    if origin and settings.frontend_url and origin.rstrip("/") == settings.frontend_url.rstrip("/"):
+        return {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",
+            "Vary": "Origin",
+        }
+    return {}
+
+
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
     # Mensaje claro para usuario; detalle técnico en logs
     logger.warning("HTTP %s %s - %s", request.method, request.url.path, exc.detail)
-    return JSONResponse(status_code=exc.status_code, content={"message": str(exc.detail)})
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"message": str(exc.detail)},
+        headers=_error_headers(request),
+    )
 
 
 @app.exception_handler(RequestValidationError)
@@ -46,6 +62,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     return JSONResponse(
         status_code=422,
         content={"message": "Hay un dato que no se pudo entender. Revisa la información e intenta otra vez."},
+        headers=_error_headers(request),
     )
 
 
@@ -56,6 +73,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
     return JSONResponse(
         status_code=500,
         content={"message": "Ocurrió un problema al procesar tu solicitud. Intenta de nuevo en un momento."},
+        headers=_error_headers(request),
     )
 
 

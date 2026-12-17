@@ -131,8 +131,11 @@ export function Shell() {
 
   useEffect(() => {
     // Avisa al servicio cuando se abre la web para que la primera consulta no se quede esperando.
-    const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-    if (base) void fetch(`${base}/health`).catch(() => undefined);
+    const isDev = process.env.NODE_ENV === "development";
+    const healthUrl = isDev
+      ? `${(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "")}/health`
+      : "/health";
+    void fetch(healthUrl).catch(() => undefined);
   }, []);
 
   useEffect(() => {

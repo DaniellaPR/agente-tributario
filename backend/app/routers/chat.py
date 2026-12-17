@@ -113,7 +113,7 @@ def chat(payload: ChatRequest, user: dict[str, Any] = Depends(get_current_user))
                 (conversation_id, question),
             )
 
-        chunks = _find_relevant_chunks(conn, question, settings.max_context_chunks)
+        chunks = _find_relevant_chunks(conn, question, settings.max_context_chunks, user_id)
 
         if not chunks:
             answer = (

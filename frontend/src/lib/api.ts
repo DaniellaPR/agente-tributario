@@ -20,14 +20,11 @@ export async function apiFetch<T = unknown>(
   options: RequestInit = {},
   getToken?: () => Promise<string | undefined>,
 ): Promise<T> {
-  const configuredBase = process.env.NEXT_PUBLIC_API_URL || "";
-  // In local development, use the backend's default port when no URL is set.
-  const baseUrl = configuredBase || (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "");
-  const base = baseUrl.replace(/\/$/, "");
-  if (!base) {
-    console.warn("[config] Falta NEXT_PUBLIC_API_URL");
-    throw new Error("Falta configurar la dirección del servicio. Configura NEXT_PUBLIC_API_URL y vuelve a intentarlo.");
-  }
+  const isDev = process.env.NODE_ENV === "development";
+  const configuredBase = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+  // En producción las llamadas van al mismo dominio y Next.js las reenvía al servicio.
+  // En desarrollo local se usa directamente el puerto del backend.
+  const base = isDev ? (configuredBase || "http://localhost:8000") : "";
 
   const headers = new Headers(options.headers || {});
   const isForm = options.body instanceof FormData;
