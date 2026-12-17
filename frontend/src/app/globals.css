@@ -35,7 +35,11 @@ button { font: inherit; }
   display: flex;
   flex-direction: column;
   gap: 18px;
-  min-height: 100vh;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  overflow-y: auto;
 }
 .brand {
   display: flex; align-items: center; gap: 12px; padding: 6px 8px;
@@ -237,7 +241,7 @@ th { color: #6a647d; font-size: 0.8rem; font-weight: 700; }
 }
 @media (max-width: 860px) {
   .app-shell, .app-shell.collapsed { grid-template-columns: 1fr; }
-  .sidebar { min-height: auto; border-right: none; border-bottom: 1px solid #ded9ea; }
+  .sidebar { min-height: auto; height: auto; position: static; overflow: visible; border-right: none; border-bottom: 1px solid #ded9ea; }
   .topbar-nav { display: none; }
   .content { padding: 18px; }
   .cards-3, .form-grid, .kpi-grid { grid-template-columns: 1fr; }
