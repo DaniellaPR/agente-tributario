@@ -7,7 +7,8 @@ export async function apiFetch<T = unknown>(
 ): Promise<T> {
   const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
   if (!base) {
-    throw new Error("Falta configurar la dirección del servicio. Vuelve a intentar en unos minutos.");
+    console.warn("[config] Falta NEXT_PUBLIC_API_URL");
+    throw new Error("No se pudo conectar con el servicio. Intenta de nuevo en un momento.");
   }
 
   const headers = new Headers(options.headers || {});
