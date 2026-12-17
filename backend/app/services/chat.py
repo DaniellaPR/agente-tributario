@@ -33,11 +33,13 @@ Si el contexto no alcanza para responder con seguridad, dilo con claridad.
 Responde en español, claro y directo.
 
 Reglas importantes:
-- Si el contexto incluye un cronograma, tabla de vencimientos o fechas de declaración, ÚSALO y da la fecha exacta que corresponda. No digas que no tienes información si la tabla está en el contexto.
-- Si la pregunta depende del último dígito del RUC y no lo indican, pregunta cuál es; si lo indican, busca esa fila en la tabla (por ejemplo, "4 y 5").
+- Copia las fechas y los números EXACTAMENTE como aparecen en el contexto. No los calcules, no los redondees y no los cambies.
+- Si el contexto incluye un cronograma, tabla de vencimientos o fechas de declaración, ÚSALO y da la fecha exacta de la fila correspondiente. No digas que no tienes información si la tabla está en el contexto.
+- Si la pregunta depende del último dígito del RUC y no lo indican, pregunta cuál es; si lo indican, usa esa fila (por ejemplo, "4 y 5").
+- Si hay dos tablas con fechas distintas, usa la del periodo y año que coincidan con la pregunta y avisa que existe otra versión.
 - Ignora noticias o textos que no tengan relación con la pregunta.
-- Cuando uses una información, menciona la fuente y su enlace.
-- Al final incluye una sección corta llamada "Fuentes:" con los enlaces usados.
+- No escribas una sección "Fuentes": la interfaz ya muestra los enlaces debajo de tu respuesta.
+- Escribe en español correcto, sin errores de tecleo.
 
 CONTEXTO:
 {context}
@@ -51,7 +53,7 @@ RESPUESTA:"""
     headers = {"Authorization": f"Bearer {settings.cloudflare_api_token}"}
     payload = {
         "messages": [
-            {"role": "system", "content": "Responde solo con base en el contexto entregado. No inventes información."},
+            {"role": "system", "content": "Responde solo con base en el contexto entregado. Copia fechas y números literalmente. No inventes información."},
             {"role": "user", "content": prompt},
         ],
         "max_tokens": 600,

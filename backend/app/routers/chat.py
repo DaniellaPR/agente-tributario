@@ -121,6 +121,37 @@ def _vector_chunks(conn, question: str, limit: int, user_id: int | None) -> list
         return []
 
 
+MONTHS = (
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+)
+
+
+def _domain_boost(item: dict[str, Any], question: str) -> float:
+    """Prioriza cronogramas vigentes sobre noticias o páginas del portal anterior."""
+    content = (item.get("content") or "").lower()
+    title = (item.get("document_title") or "").lower()
+    url = (item.get("document_url") or "").lower()
+    text = f"{content} {title} {url}"
+    boost = 0.0
+
+    year = re.search(r"\b(20\d{2})\b", question)
+    if year and year.group(1) in text:
+        boost += 4
+    if "cronograma" in text:
+        boost += 4
+    if "vencimiento" in text:
+        boost += 2
+    for month in MONTHS:
+        if month in question.lower() and month in text:
+            boost += 2
+            break
+    if "portalanterior" in url or "/anterior" in url:
+        boost -= 5
+
+    return boost
+
+
 def _find_relevant_chunks(conn, question: str, limit: int, user_id: int | None) -> list[dict[str, Any]]:
     """Combina coincidencia de palabras con similitud semántica."""
     text_rows = _text_chunks(conn, question, limit, user_id)
@@ -141,8 +172,18 @@ def _find_relevant_chunks(conn, question: str, limit: int, user_id: int | None) 
             item["rank"] = semantic * 3
             merged[item["id"]] = item
 
+    for item in merged.values():
+        item["rank"] += _domain_boost(item, question)
+
     ordered = sorted(merged.values(), key=lambda item: item["rank"], reverse=True)
-    return ordered[:limit]
+    selected = ordered[:limit]
+    for item in selected:
+        print(
+            f"[chat] contexto elegido: {item.get('source_name')} | "
+            f"{item.get('document_title')} | {item.get('document_url')} | "
+            f"{str(item.get('content') or '')[:300].replace(chr(10), ' ')}"
+        )
+    return selected
 
 
 @router.post("/chat")
