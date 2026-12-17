@@ -1,4 +1,6 @@
 import json
+import re
+import unicodedata
 from typing import Any
 
 from fastapi import APIRouter, Depends
@@ -8,6 +10,7 @@ from app.auth import get_current_user
 from app.config import settings
 from app.db import get_conn
 from app.services.chat import generate_answer
+from app.services.embeddings import get_embedding, vector_literal
 
 router = APIRouter(tags=["chat"])
 
@@ -17,51 +20,128 @@ class ChatRequest(BaseModel):
     conversation_id: int | None = None
 
 
-def _find_relevant_chunks(conn, question: str, limit: int, user_id: int | None) -> list[dict[str, Any]]:
-    # Búsqueda simple por texto sobre el contenido guardado.
-    # (Cuando haya embeddings disponibles, se puede mejorar a búsqueda semántica.)
-    raw_terms = [t.strip() for t in question.replace("?", " ").replace(",", " ").replace(".", " ").split()]
-    terms = [t for t in raw_terms if len(t) >= 4][:5]
-    if not terms:
-        terms = [question.strip()[:60]]
+STOPWORDS = {
+    "cuando", "deber", "podria", "tengo", "tiene", "para", "como", "donde", "cual", "cuales",
+    "indicar", "realizar", "necesito", "quiero", "sabe", "segun", "ayer", "hoy", "mes", "ano",
+    "del", "los", "las", "una", "uno", "por", "con", "que", "the", "and", "porque", "sobre",
+}
 
-    where_parts = []
-    term_params: list[Any] = []
-    for term in terms:
-        where_parts.append("c.content ILIKE %s")
-        term_params.append(f"%{term}%")
+# Palabras clave tributarias: pesan más al ordenar los resultados.
+HIGH_VALUE_STEMS = {
+    "ruc", "fecha", "decla", "novie", "dicie", "venci", "crono", "oblig",
+    "mensu", "prese", "igv", "sunat", "perio", "renta",
+}
 
-    where_sql = " OR ".join(where_parts) if where_parts else "c.content ILIKE %s"
-    if not where_parts:
-        term_params.append(f"%{question.strip()[:120]}%")
+ACTIVE_FILTER = """
+    d.is_active = TRUE
+    AND (
+        (d.origin = 'source' AND s.is_active = TRUE)
+        OR (d.origin = 'upload' AND (%s IS NOT NULL AND d.owner_user_id = %s))
+    )
+"""
 
-    # El orden debe coincidir con los marcadores del SQL:
-    # usuario, usuario, términos de búsqueda y límite.
-    params: list[Any] = [user_id, user_id, *term_params, limit]
+SELECT_COLUMNS = """
+    c.id, c.content, c.document_id, d.title AS document_title, d.url AS document_url,
+    COALESCE(s.name, 'Documento subido') AS source_name,
+    COALESCE(s.url, d.url) AS source_url,
+    d.fetched_at,
+    d.origin
+"""
+
+
+def _search_terms(question: str) -> list[str]:
+    """Saca raíces cortas de las palabras para encontrar también 'declaración' con 'declarar'."""
+    plain = unicodedata.normalize("NFKD", question.lower()).encode("ascii", "ignore").decode()
+    words = re.findall(r"[a-z0-9]+", plain)
+    stems: list[str] = []
+    for word in words:
+        if len(word) < 3 or word in STOPWORDS:
+            continue
+        stem = word[:5]
+        if stem in STOPWORDS or stem in stems:
+            continue
+        stems.append(stem)
+        if len(stems) >= 8:
+            break
+    return stems or [plain.strip()[:5] or "a"]
+
+
+def _text_chunks(conn, question: str, limit: int, user_id: int | None) -> list[dict[str, Any]]:
+    stems = _search_terms(question)
+    patterns = [f"%{stem}%" for stem in stems]
+    score_parts = [
+        f"(CASE WHEN c.content ILIKE %s THEN {2 if stem in HIGH_VALUE_STEMS else 1} ELSE 0 END)"
+        for stem in stems
+    ]
+    where_terms = " OR ".join("c.content ILIKE %s" for _ in stems)
+    params: list[Any] = [user_id, user_id, *patterns, *patterns, limit * 2]
 
     with conn.cursor() as cur:
         cur.execute(
             f"""
-            SELECT c.id, c.content, c.document_id, d.title AS document_title, d.url AS document_url,
-                   COALESCE(s.name, 'Documento subido') AS source_name,
-                   COALESCE(s.url, d.url) AS source_url,
-                   d.fetched_at,
-                   d.origin
+            SELECT {SELECT_COLUMNS}, ({' + '.join(score_parts)}) AS text_score
             FROM chunks c
             JOIN documents d ON d.id = c.document_id
             LEFT JOIN sources s ON s.id = c.source_id
-            WHERE d.is_active = TRUE
-              AND (
-                    (d.origin = 'source' AND s.is_active = TRUE)
-                    OR (d.origin = 'upload' AND (%s IS NOT NULL AND d.owner_user_id = %s))
-              )
-              AND ({where_sql})
-            ORDER BY d.fetched_at DESC
+            WHERE {ACTIVE_FILTER}
+              AND ({where_terms})
+            ORDER BY text_score DESC, d.fetched_at DESC
             LIMIT %s
             """,
             params,
         )
         return cur.fetchall()
+
+
+def _vector_chunks(conn, question: str, limit: int, user_id: int | None) -> list[dict[str, Any]]:
+    embedding = get_embedding(question)
+    if embedding is None:
+        return []
+    literal = vector_literal(embedding)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                SELECT {SELECT_COLUMNS}, (1 - (c.embedding <=> %s::vector)) AS vector_score
+                FROM chunks c
+                JOIN documents d ON d.id = c.document_id
+                LEFT JOIN sources s ON s.id = c.source_id
+                WHERE {ACTIVE_FILTER}
+                  AND c.embedding IS NOT NULL
+                ORDER BY c.embedding <=> %s::vector
+                LIMIT %s
+                """,
+                [user_id, user_id, literal, literal, limit * 2],
+            )
+            return cur.fetchall()
+    except Exception as exc:
+        # Si hay un problema con los vectores, seguimos con la búsqueda por texto.
+        print(f"[chat] Búsqueda semántica no disponible: {str(exc)[:200]}")
+        return []
+
+
+def _find_relevant_chunks(conn, question: str, limit: int, user_id: int | None) -> list[dict[str, Any]]:
+    """Combina coincidencia de palabras con similitud semántica."""
+    text_rows = _text_chunks(conn, question, limit, user_id)
+    vector_rows = _vector_chunks(conn, question, limit, user_id)
+
+    merged: dict[int, dict[str, Any]] = {}
+    for row in text_rows:
+        item = dict(row)
+        item["rank"] = float(item.get("text_score") or 0)
+        merged[item["id"]] = item
+
+    for row in vector_rows:
+        item = dict(row)
+        semantic = float(item.get("vector_score") or 0)
+        if item["id"] in merged:
+            merged[item["id"]]["rank"] += semantic * 3
+        else:
+            item["rank"] = semantic * 3
+            merged[item["id"]] = item
+
+    ordered = sorted(merged.values(), key=lambda item: item["rank"], reverse=True)
+    return ordered[:limit]
 
 
 @router.post("/chat")

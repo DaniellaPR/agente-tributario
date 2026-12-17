@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.auth import get_current_user
 from app.db import get_conn
-from app.services.embeddings import get_embedding
+from app.services.embeddings import get_embeddings, vector_literal
 from app.services.ingest import build_chunks_for_document, fetch_source_documents
 
 router = APIRouter(tags=["ingest"])
@@ -44,9 +44,10 @@ def _save_document_and_chunks(conn, source_id: int, doc: dict[str, Any]) -> tupl
         cur.execute("DELETE FROM chunks WHERE document_id = %s", (document_id,))
 
         chunks = build_chunks_for_document(doc.get("content_text") or "")
+        # Un solo viaje a la API de IA para todo el documento.
+        vectors = get_embeddings([chunk["content"] for chunk in chunks])
         saved_chunks = 0
-        for chunk in chunks:
-            embedding = get_embedding(chunk["content"])
+        for chunk, embedding in zip(chunks, vectors):
             if embedding is not None:
                 cur.execute(
                     """
@@ -66,7 +67,7 @@ def _save_document_and_chunks(conn, source_id: int, doc: dict[str, Any]) -> tupl
                         chunk["content"],
                         chunk["content_hash"],
                         chunk["token_count"],
-                        embedding,
+                        vector_literal(embedding),
                         "{}",
                     ),
                 )

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from app.auth import get_current_user
 from app.db import get_conn
 from app.services.documents import extract_text_from_upload
-from app.services.embeddings import get_embedding
+from app.services.embeddings import get_embeddings, vector_literal
 from app.services.ingest import build_chunks_for_document
 
 router = APIRouter(tags=["documents"])
@@ -63,16 +63,16 @@ async def upload_document(file: UploadFile = File(...), user: dict[str, Any] = D
             document_id = cur.fetchone()["id"]
 
             chunks = build_chunks_for_document(doc["content_text"])
+            vectors = get_embeddings([chunk["content"] for chunk in chunks])
             saved = 0
-            for chunk in chunks:
-                embedding = get_embedding(chunk["content"])
+            for chunk, embedding in zip(chunks, vectors):
                 if embedding is not None:
                     cur.execute(
                         """
                         INSERT INTO chunks (document_id, source_id, chunk_index, content, content_hash, token_count, embedding, metadata)
                         VALUES (%s, NULL, %s, %s, %s, %s, %s::vector, %s::jsonb)
                         """,
-                        (document_id, chunk["chunk_index"], chunk["content"], chunk["content_hash"], chunk["token_count"], embedding, '{"origin":"upload"}'),
+                        (document_id, chunk["chunk_index"], chunk["content"], chunk["content_hash"], chunk["token_count"], vector_literal(embedding), '{"origin":"upload"}'),
                     )
                 else:
                     cur.execute(

@@ -25,9 +25,9 @@ class Settings(BaseSettings):
     cloudflare_embedding_model: str = "@cf/baai/bge-base-en-v1.5"
 
     # Ajustes
-    max_context_chunks: int = 6
+    max_context_chunks: int = 8
     request_timeout_ms: int = 30000
-    max_ingest_pages_per_source: int = 12
+    max_ingest_pages_per_source: int = 20
     max_chunk_chars: int = 1800
 
 

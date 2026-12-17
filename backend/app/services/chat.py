@@ -31,8 +31,13 @@ Responde la pregunta usando SOLO la información del contexto.
 No inventes datos, fechas, montos ni normas.
 Si el contexto no alcanza para responder con seguridad, dilo con claridad.
 Responde en español, claro y directo.
-Cuando uses una información, menciona la fuente y su enlace.
-Al final incluye una sección corta llamada "Fuentes:" con los enlaces usados.
+
+Reglas importantes:
+- Si el contexto incluye un cronograma, tabla de vencimientos o fechas de declaración, ÚSALO y da la fecha exacta que corresponda. No digas que no tienes información si la tabla está en el contexto.
+- Si la pregunta depende del último dígito del RUC y no lo indican, pregunta cuál es; si lo indican, busca esa fila en la tabla (por ejemplo, "4 y 5").
+- Ignora noticias o textos que no tengan relación con la pregunta.
+- Cuando uses una información, menciona la fuente y su enlace.
+- Al final incluye una sección corta llamada "Fuentes:" con los enlaces usados.
 
 CONTEXTO:
 {context}
@@ -49,7 +54,7 @@ RESPUESTA:"""
             {"role": "system", "content": "Responde solo con base en el contexto entregado. No inventes información."},
             {"role": "user", "content": prompt},
         ],
-        "max_tokens": 500,
+        "max_tokens": 600,
         "temperature": 0.1,
     }
 
