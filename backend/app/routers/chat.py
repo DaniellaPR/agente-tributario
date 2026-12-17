@@ -74,7 +74,8 @@ def _text_chunks(conn, question: str, limit: int, user_id: int | None) -> list[d
         for stem in stems
     ]
     where_terms = " OR ".join("c.content ILIKE %s" for _ in stems)
-    params: list[Any] = [user_id, user_id, *patterns, *patterns, limit * 2]
+    # El SELECT (puntaje) aparece antes del WHERE, así que esos marcadores van primero.
+    params: list[Any] = [*patterns, user_id, user_id, *patterns, limit * 2]
 
     with conn.cursor() as cur:
         cur.execute(
@@ -111,7 +112,7 @@ def _vector_chunks(conn, question: str, limit: int, user_id: int | None) -> list
                 ORDER BY c.embedding <=> %s::vector
                 LIMIT %s
                 """,
-                [user_id, user_id, literal, literal, limit * 2],
+                [literal, user_id, user_id, literal, limit * 2],
             )
             return cur.fetchall()
     except Exception as exc:
