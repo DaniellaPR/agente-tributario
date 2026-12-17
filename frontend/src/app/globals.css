@@ -21,7 +21,8 @@ a { color: inherit; text-decoration: none; }
 button { font: inherit; }
 
 .app-shell {
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   display: grid;
   grid-template-columns: 280px 1fr;
   background: var(--bg);
@@ -36,10 +37,9 @@ button { font: inherit; }
   flex-direction: column;
   gap: 18px;
   height: 100vh;
-  position: sticky;
-  top: 0;
-  align-self: start;
   overflow-y: auto;
+  overflow-x: hidden;
+  flex-shrink: 0;
 }
 .brand {
   display: flex; align-items: center; gap: 12px; padding: 6px 8px;
@@ -75,7 +75,7 @@ button { font: inherit; }
 .sidebar-spacer { flex: 1; }
 .sidebar-footer { padding-top: 10px; border-top: 1px solid #d8d2e7; }
 
-.main-area { min-width: 0; display: flex; flex-direction: column; min-height: 100vh; }
+.main-area { min-width: 0; display: flex; flex-direction: column; min-height: 0; height: 100vh; overflow-y: auto; }
 .topbar {
   height: 72px; background: var(--purple-dark); color: white; display: flex; align-items: center; justify-content: space-between;
   padding: 0 24px; gap: 16px; position: sticky; top: 0; z-index: 10;
@@ -240,8 +240,9 @@ th { color: #6a647d; font-size: 0.8rem; font-weight: 700; }
   .hero-copy .hero-badge { margin-left: auto; margin-right: auto; }
 }
 @media (max-width: 860px) {
-  .app-shell, .app-shell.collapsed { grid-template-columns: 1fr; }
+  .app-shell, .app-shell.collapsed { grid-template-columns: 1fr; height: auto; overflow: visible; }
   .sidebar { min-height: auto; height: auto; position: static; overflow: visible; border-right: none; border-bottom: 1px solid #ded9ea; }
+  .main-area { height: auto; overflow: visible; }
   .topbar-nav { display: none; }
   .content { padding: 18px; }
   .cards-3, .form-grid, .kpi-grid { grid-template-columns: 1fr; }
