@@ -26,16 +26,18 @@ def _find_relevant_chunks(conn, question: str, limit: int, user_id: int | None) 
         terms = [question.strip()[:60]]
 
     where_parts = []
-    params: list[Any] = []
+    term_params: list[Any] = []
     for term in terms:
         where_parts.append("c.content ILIKE %s")
-        params.append(f"%{term}%")
+        term_params.append(f"%{term}%")
 
     where_sql = " OR ".join(where_parts) if where_parts else "c.content ILIKE %s"
     if not where_parts:
-        params.append(f"%{question.strip()[:120]}%")
+        term_params.append(f"%{question.strip()[:120]}%")
 
-    params.extend([user_id, user_id, limit])
+    # El orden debe coincidir con los marcadores del SQL:
+    # usuario, usuario, términos de búsqueda y límite.
+    params: list[Any] = [user_id, user_id, *term_params, limit]
 
     with conn.cursor() as cur:
         cur.execute(
