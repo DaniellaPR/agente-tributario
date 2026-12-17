@@ -1,0 +1,82 @@
+﻿INFORME DEL PROYECTO - TAX.IA (AGENTE TRIBUTARIO)
+Fecha: 17/12/2026
+
+1) ¿Qué es?
+Tax.IA es una web tipo chat para hacer consultas tributarias del Perú. La idea es que responda con información de fuentes oficiales y no se invente cosas.
+
+2) ¿Qué hace el sistema?
+- Permite iniciar sesión.
+- Tiene un chat donde el usuario hace preguntas tributarias.
+- Busca información en las fuentes guardadas (y también en documentos que suba el usuario).
+- Responde con texto claro y muestra enlaces/fuentes de donde salió la info.
+- Si no encuentra respaldo en las fuentes, lo dice y no inventa.
+- Permite administrar fuentes (agregar, ver, activar/desactivar y actualizar).
+- Permite subir documentos (PDF, TXT, MD, CSV) para hacer preguntas sobre su contenido.
+- Tiene una calculadora tributaria simple (referencial).
+- Tiene calendario y recordatorios personales.
+- Muestra tarjetas/resumen simple (fuentes activas, documentos, consultas, etc.).
+- Tiene una mascota visual con estados (esperando, pensando, analizando, respondiendo) y sonidos suaves opcionales.
+
+3) Módulos principales
+- Módulo de acceso: login con Auth0.
+- Módulo de chat: pregunta, respuesta y citas/fuentes.
+- Módulo de fuentes: gestión de enlaces oficiales y actualización de contenido.
+- Módulo de documentos: subida de archivos y extracción de texto.
+- Módulo de calendario/recordatorios: fechas y recordatorios del usuario.
+- Módulo de calculadora: cálculo rápido referencial (ej. IGV).
+- Módulo de resumen: contadores básicos para la pantalla principal.
+
+4) Arquitectura (cómo está armado)
+- Frontend (web): la interfaz que ve el usuario.
+- Backend (API): recibe las solicitudes, aplica reglas, busca en la base y arma la respuesta.
+- Base de datos: guarda usuarios, fuentes, documentos, texto procesado, historial de chat y recordatorios.
+- Servicio de IA: redacta la respuesta usando el contexto encontrado (conectado por API en la nube).
+- Flujo simple:
+  Usuario -> Web (Vercel) -> API (Render) -> Base de datos (Neon) -> IA (Cloudflare Workers AI) -> respuesta con fuentes.
+
+5) Tecnología usada
+- Frontend: Next.js + React + TypeScript.
+- Backend: Python + FastAPI.
+- Base de datos: PostgreSQL en Neon (con pgvector para búsqueda).
+- Login: Auth0.
+- IA: Cloudflare Workers AI (API).
+- Despliegue: Vercel (frontend) y Render (backend).
+- Repo: GitHub.
+
+6) Datos y fuentes
+Fuentes iniciales cargadas:
+- SUNAT: https://www.sunat.gob.pe/
+- El Peruano: https://elperuano.pe/
+- Congreso: https://www.congreso.gob.pe/
+- Congreso (gob.pe): https://www.gob.pe/congreso-de-la-republica
+- Tribunal Fiscal (MEF): https://www.mef.gob.pe/es/?option=com_content&view=category&id=665&Itemid=100145&lang=es
+- SBS: https://www.sbs.gob.pe/
+
+Notas:
+- Las fuentes se pueden agregar, quitar o desactivar.
+- Para que una fuente nueva responda bien, hay que actualizarla para que el sistema cargue su contenido.
+- Cada documento guarda referencia (URL/nombre) y fecha de carga.
+
+7) Seguridad y configuración
+- Las claves y secretos NO van en GitHub (se usan variables de entorno en Vercel/Render).
+- El backend protege rutas privadas con Auth0.
+- CORS configurado para permitir solo el frontend.
+- Se registran detalles técnicos en logs del backend; al usuario se le muestran mensajes claros.
+
+8) Estado actual
+- Web desplegada y funcionando.
+- Login funcionando.
+- Base de datos creada y conectada.
+- Backend desplegado.
+- Conexión a IA por Cloudflare configurada.
+- Pendiente/mejora: seguir cargando y actualizando contenido de fuentes para mejores respuestas.
+
+9) Importante
+- El sistema está pensado para responder con respaldo en fuentes.
+- Si no hay evidencia suficiente, no debe inventar.
+- La calculadora y algunos datos son referenciales: siempre conviene validar en la fuente oficial.
+
+10) Siguiente mejora recomendada
+- Ajustar mejor la carga de contenido por fuente (algunas páginas oficiales son pesadas o dinámicas).
+- Mejorar la búsqueda semántica y el ranking de resultados.
+- Agregar más fuentes oficiales según necesidad.
