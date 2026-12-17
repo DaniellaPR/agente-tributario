@@ -130,6 +130,12 @@ export function Shell() {
   }, [loadSummary, loadSources, loadReminders]);
 
   useEffect(() => {
+    // Avisa al servicio cuando se abre la web para que la primera consulta no se quede esperando.
+    const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+    if (base) void fetch(`${base}/health`).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
     chatEnd.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, busy]);
 
