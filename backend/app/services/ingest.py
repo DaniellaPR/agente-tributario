@@ -48,9 +48,19 @@ def _hash_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _site_key(netloc: str) -> str:
+    parts = (netloc or "").lower().split(".")
+    # Para dominios tipo *.gob.pe usamos los últimos 3 (sunat.gob.pe, mef.gob.pe).
+    if len(parts) >= 3 and parts[-2:] == ["gob", "pe"]:
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:]) if len(parts) >= 2 else netloc.lower()
+
+
 def _is_same_domain(base_url: str, target_url: str) -> bool:
     try:
-        return urlparse(base_url).netloc == urlparse(target_url).netloc
+        base = urlparse(base_url).netloc
+        target = urlparse(target_url).netloc
+        return _site_key(base) == _site_key(target)
     except Exception:
         return False
 
@@ -164,6 +174,27 @@ def _download(client: httpx.Client, url: str) -> dict[str, Any] | None:
         return None
 
 
+EXTRA_SEED_URLS: dict[str, list[str]] = {
+    "sunat.gob.pe": [
+        "https://orientacion.sunat.gob.pe/3053-concepto-tasa-y-operaciones-gravadas-igv-empresas",
+        "https://orientacion.sunat.gob.pe/impuesto-general-las-ventas-igv-empresas",
+        "https://www.gob.pe/7910-impuesto-general-a-las-ventas-igv",
+        "https://e-consulta.sunat.gob.pe/cl-at-ittipcam/tcS01Alias",
+    ],
+    "mef.gob.pe": [
+        "https://www.mef.gob.pe/es/?option=com_content&view=section&id=31&Itemid=101080&lang=es",
+    ],
+}
+
+
+def _extra_urls_for(source_url: str) -> list[str]:
+    try:
+        key = _site_key(urlparse(source_url).netloc)
+    except Exception:
+        return []
+    return EXTRA_SEED_URLS.get(key, [])
+
+
 def fetch_source_documents(source_url: str, max_pages: int | None = None) -> list[dict[str, Any]]:
     """Descarga la pagina principal y varios enlaces internos en paralelo."""
     max_pages = max_pages or settings.max_ingest_pages_per_source
@@ -186,6 +217,11 @@ def fetch_source_documents(source_url: str, max_pages: int | None = None) -> lis
 
         urls: list[str] = []
         seen = {source_url}
+        # Semillas conocidas para páginas útiles que no siempre aparecen en la portada.
+        for link in _extra_urls_for(source_url):
+            if link not in seen:
+                seen.add(link)
+                urls.append(link)
         for link in homepage.get("links", []) if homepage else []:
             if link not in seen:
                 seen.add(link)
