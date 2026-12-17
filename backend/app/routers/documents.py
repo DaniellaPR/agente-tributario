@@ -5,7 +5,8 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from app.auth import get_current_user
 from app.db import get_conn
 from app.services.documents import extract_text_from_upload
-from app.services.ingest import build_chunks_for_document, get_embedding
+from app.services.embeddings import get_embedding
+from app.services.ingest import build_chunks_for_document
 
 router = APIRouter(tags=["documents"])
 

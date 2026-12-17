@@ -1,4 +1,4 @@
-from typing import Any
+﻿from typing import Any
 
 import httpx
 
@@ -16,10 +16,13 @@ def _build_context(chunks: list[dict[str, Any]]) -> str:
     return "\n\n".join(parts)
 
 
+def _cloudflare_ready() -> bool:
+    return bool(settings.cloudflare_account_id and settings.cloudflare_api_token and settings.cloudflare_ai_model)
+
+
 def generate_answer(question: str, chunks: list[dict[str, Any]]) -> str | None:
-    """Genera respuesta con Ollama usando solo el contexto dado. Devuelve None si no está disponible."""
-    base = (settings.ollama_base_url or "").rstrip("/")
-    if not base or not chunks:
+    """Genera respuesta con Cloudflare Workers AI usando solo el contexto dado. Devuelve None si no está disponible."""
+    if not _cloudflare_ready() or not chunks:
         return None
 
     context = _build_context(chunks)
@@ -39,23 +42,30 @@ PREGUNTA:
 
 RESPUESTA:"""
 
+    url = f"https://api.cloudflare.com/client/v4/accounts/{settings.cloudflare_account_id}/ai/run/{settings.cloudflare_ai_model}"
+    headers = {"Authorization": f"Bearer {settings.cloudflare_api_token}"}
+    payload = {
+        "messages": [
+            {"role": "system", "content": "Responde solo con base en el contexto entregado. No inventes información."},
+            {"role": "user", "content": prompt},
+        ],
+        "max_tokens": 500,
+        "temperature": 0.1,
+    }
+
     try:
         timeout = httpx.Timeout(settings.request_timeout_ms / 1000)
         with httpx.Client(timeout=timeout) as client:
-            resp = client.post(
-                f"{base}/api/generate",
-                json={
-                    "model": settings.ollama_model,
-                    "prompt": prompt,
-                    "stream": False,
-                    "options": {"temperature": 0.1, "num_predict": 500},
-                },
-            )
+            resp = client.post(url, headers=headers, json=payload)
             if resp.status_code != 200:
-                print(f"[chat] Ollama respondió {resp.status_code}: {resp.text[:300]}")
+                print(f"[chat] Cloudflare AI respondió {resp.status_code}: {resp.text[:300]}")
                 return None
             data = resp.json()
-            answer = (data.get("response") or "").strip()
+            result = (data.get("result") or {}) if isinstance(data, dict) else {}
+            answer = (result.get("response") or result.get("result") or "").strip()
+            # algunos modelos devuelven texto en result directamente
+            if not answer and isinstance(result, str):
+                answer = result.strip()
             return answer or None
     except Exception as exc:
         print(f"[chat] No se pudo generar respuesta con el modelo: {exc}")

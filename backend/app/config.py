@@ -18,10 +18,11 @@ class Settings(BaseSettings):
     auth0_audience: str = ""
     auth0_issuer_base_url: str = ""
 
-    # Modelo (Ollama / Qwen3)
-    ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "qwen3:8b"
-    ollama_embed_model: str = "nomic-embed-text"
+    # IA (Cloudflare Workers AI)
+    cloudflare_account_id: str = ""
+    cloudflare_api_token: str = ""
+    cloudflare_ai_model: str = "@cf/meta/llama-3.1-8b-instruct"
+    cloudflare_embedding_model: str = "@cf/baai/bge-base-en-v1.5"
 
     # Ajustes
     max_context_chunks: int = 6

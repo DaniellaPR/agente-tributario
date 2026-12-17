@@ -1,4 +1,4 @@
-import hashlib
+﻿import hashlib
 import re
 from datetime import datetime, timezone
 from typing import Any
@@ -27,7 +27,7 @@ def _chunk_text(text: str, max_chars: int = 1800, overlap: int = 200) -> list[st
     start = 0
     while start < len(text):
         end = min(start + max_chars, len(text))
-        # intentar cortar en salto de línea o espacio
+        # intentar cortar en salto de lÃ­nea o espacio
         if end < len(text):
             nl = text.rfind("\n", start + max_chars // 2, end)
             sp = text.rfind(" ", start + max_chars // 2, end)
@@ -70,7 +70,7 @@ def _extract_html(content: str, page_url: str) -> dict[str, Any]:
         full = urljoin(page_url, href)
         if full.startswith("http") and _is_same_domain(page_url, full):
             links.append(full.split("#")[0])
-    # únicos, conservando orden
+    # Ãºnicos, conservando orden
     seen = set()
     unique_links = []
     for link in links:
@@ -85,7 +85,7 @@ def _extract_pdf(content: bytes) -> dict[str, Any]:
 
     reader = PdfReader(BytesIO(content))
     pages = []
-    for page in reader.pages[:40]:  # límite seguro
+    for page in reader.pages[:40]:  # lÃ­mite seguro
         try:
             pages.append(page.extract_text() or "")
         except Exception:
@@ -101,7 +101,7 @@ def _extract_pdf(content: bytes) -> dict[str, Any]:
 
 
 def fetch_source_documents(source_url: str, max_pages: int | None = None) -> list[dict[str, Any]]:
-    """Descarga la página principal de la fuente y algunos enlaces internos del mismo dominio."""
+    """Descarga la pÃ¡gina principal de la fuente y algunos enlaces internos del mismo dominio."""
     max_pages = max_pages or settings.max_ingest_pages_per_source
     timeout = httpx.Timeout(settings.request_timeout_ms / 1000)
     headers = {"User-Agent": "AgenteTributarioBot/1.0 (+fuentes oficiales; uso informativo)"}
@@ -132,7 +132,7 @@ def fetch_source_documents(source_url: str, max_pages: int | None = None) -> lis
             elif "text/html" in content_type or "application/xhtml" in content_type or content_type == "":
                 extracted = _extract_html(resp.text, url)
                 doc_type = "html"
-                # agregar enlaces internos a la cola (solo desde la primera página para mantenerlo simple)
+                # agregar enlaces internos a la cola (solo desde la primera pÃ¡gina para mantenerlo simple)
                 if len(visited) == 1:
                     for link in extracted.get("links", []):
                         if link not in visited and link not in queue:
@@ -178,24 +178,3 @@ def build_chunks_for_document(text: str) -> list[dict[str, Any]]:
         for i, part in enumerate(parts)
     ]
 
-
-def get_embedding(text: str) -> list[float] | None:
-    """Obtiene embedding desde Ollama. Si no está disponible, devuelve None."""
-    base = (settings.ollama_base_url or "").rstrip("/")
-    if not base:
-        return None
-    try:
-        with httpx.Client(timeout=30.0) as client:
-            resp = client.post(
-                f"{base}/api/embeddings",
-                json={"model": settings.ollama_embed_model, "prompt": text[:4000]},
-            )
-            if resp.status_code != 200:
-                return None
-            data = resp.json()
-            emb = data.get("embedding")
-            if isinstance(emb, list) and emb:
-                return emb
-    except Exception:
-        return None
-    return None

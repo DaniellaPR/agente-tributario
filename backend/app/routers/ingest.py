@@ -4,7 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.auth import get_current_user
 from app.db import get_conn
-from app.services.ingest import build_chunks_for_document, fetch_source_documents, get_embedding
+from app.services.embeddings import get_embedding
+from app.services.ingest import build_chunks_for_document, fetch_source_documents
 
 router = APIRouter(tags=["ingest"])
 

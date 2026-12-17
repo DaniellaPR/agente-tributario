@@ -1,4 +1,4 @@
-# Configuración
+﻿# Configuración
 
 Guía simple para preparar el proyecto en la nube.
 
@@ -12,7 +12,8 @@ Guía simple para preparar el proyecto en la nube.
 - Neon: guarda la base de datos.
 - Auth0: maneja el acceso de usuarios.
 - Vercel: publica la web.
-- Servidor en la nube (VPS): ejecuta la API y el modelo.
+- Render: ejecuta la API.
+- Cloudflare Workers AI: genera las respuestas del chat (API en la nube).
 
 ## Variables del frontend
 Ver `frontend/.env.example`.
@@ -28,8 +29,10 @@ Ver `backend/.env.example`.
 - `FRONTEND_URL`: URL permitida de la web.
 - `DATABASE_URL`: conexión a la base de datos.
 - `AUTH0_DOMAIN`, `AUTH0_AUDIENCE`, `AUTH0_ISSUER_BASE_URL`: datos de Auth0.
-- `OLLAMA_BASE_URL`: dirección del servicio del modelo.
-- `OLLAMA_MODEL`: modelo a usar.
+- `CLOUDFLARE_ACCOUNT_ID`: ID de cuenta de Cloudflare.
+- `CLOUDFLARE_API_TOKEN`: token de API de Cloudflare (solo en Render).
+- `CLOUDFLARE_AI_MODEL`: modelo de texto a usar.
+- `CLOUDFLARE_EMBEDDING_MODEL`: modelo de embeddings a usar.
 - `MAX_CONTEXT_CHUNKS`: cantidad de fragmentos de contexto a usar.
 - `REQUEST_TIMEOUT_MS`: tiempo máximo de espera.
 
