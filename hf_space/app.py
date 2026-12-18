@@ -7,11 +7,12 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 MODEL_ID = os.getenv("MODEL_ID", "Qwen/Qwen3-4B-Instruct-2507")
 
-# Se carga en CPU. ZeroGPU asigna GPU solo cuando se ejecuta una consulta.
+# Se carga en CPU. ZeroGPU presta la GPU solo durante la llamada.
 tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
 model = AutoModelForCausalLM.from_pretrained(
     MODEL_ID,
     torch_dtype="auto",
+    device_map="cpu",
 )
 
 
@@ -51,7 +52,10 @@ RESPUESTA:"""
         add_generation_prompt=True,
         enable_thinking=False,
     )
-    inputs = tokenizer([text], return_tensors="pt").to(model.device)
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model.to(device)
+    inputs = tokenizer([text], return_tensors="pt").to(device)
 
     with torch.no_grad():
         output_ids = model.generate(
@@ -81,6 +85,7 @@ demo = gr.Interface(
     ),
     examples=[
         ["¿Cuál es la tasa del IGV en Perú?", "El IGV grava la venta de bienes y servicios. La tasa es 18% (IGV 16% + IPM 2%). Fuente: SUNAT."],
+        ["Mi RUC termina en 4, ¿cuándo vence la declaración de noviembre 2026?", "Cronograma SUNAT 2026. Nov-2026: 0=17 Dic, 1=18 Dic, 2 y 3=21 Dic, 4 y 5=22 Dic, 6 y 7=23 Dic, 8 y 9=24 Dic."],
     ],
     api_name="responder",
 )
