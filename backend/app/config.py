@@ -18,11 +18,15 @@ class Settings(BaseSettings):
     auth0_audience: str = ""
     auth0_issuer_base_url: str = ""
 
-    # IA (Cloudflare Workers AI)
+    # IA (Cloudflare Workers AI) - se puede usar para comparar/entrenar, no para responder al usuario final
     cloudflare_account_id: str = ""
     cloudflare_api_token: str = ""
     cloudflare_ai_model: str = "@cf/meta/llama-3.1-8b-instruct"
     cloudflare_embedding_model: str = "@cf/baai/bge-base-en-v1.5"
+
+    # Modelo propio (Hugging Face Space con Qwen3)
+    hf_space_url: str = ""  # ej: https://pauladan-agente-tributario-qwen3.hf.space
+    hf_token: str = ""      # opcional; recomendado para ZeroGPU (usa tu cuota)
 
     # Ajustes
     max_context_chunks: int = 8
