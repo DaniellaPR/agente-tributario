@@ -17,6 +17,7 @@ CF_MODEL = os.getenv("CLOUDFLARE_AI_MODEL", "@cf/meta/llama-3.1-8b-instruct").st
 
 # Tu Space de Hugging Face (modelo propio)
 HF_SPACE_URL = os.getenv("HF_SPACE_URL", "").strip().rstrip("/")
+HF_TOKEN = os.getenv("HF_TOKEN", "").strip()
 
 OUT = Path("comparaciones.jsonl")
 
@@ -61,16 +62,23 @@ RESPUESTA:"""
 def ask_hf_space(question: str, context: str) -> str:
     if not HF_SPACE_URL:
         return "(HF_SPACE_URL no configurado)"
+    headers = {}
+    if HF_TOKEN:
+        # Opcional: usar token HF para más cuota ZeroGPU cuando el Space lo soporte.
+        headers["X-HF-Authorization"] = f"Bearer {HF_TOKEN}"
+
     # Gradio 4/5: POST /call/{api_name} luego GET /call/{api_name}/{event_id}
     post = requests.post(
         f"{HF_SPACE_URL}/gradio_api/call/responder",
-        json={"data": [question, context, 500, 0.1]},
+        headers=headers,
+        json={"data": [question, context, 350, 0.1]},
         timeout=60,
     )
     post.raise_for_status()
     event_id = post.json()["event_id"]
     stream = requests.get(
         f"{HF_SPACE_URL}/gradio_api/call/responder/{event_id}",
+        headers=headers,
         timeout=300,
         stream=True,
     )

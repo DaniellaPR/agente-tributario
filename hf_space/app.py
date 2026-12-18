@@ -16,13 +16,18 @@ model = AutoModelForCausalLM.from_pretrained(
 )
 
 
-@spaces.GPU(duration=120)
-def responder(pregunta, contexto="", max_tokens=500, temperature=0.1):
+@spaces.GPU(duration=60)
+def responder(pregunta, contexto="", max_tokens=350, temperature=0.1):
     """Genera una respuesta usando solo el contexto recibido."""
     pregunta = (pregunta or "").strip()
     contexto = (contexto or "").strip()
     if not pregunta:
         return "Escribe una pregunta."
+
+    # Recorte defensivo: menos tokens = menos tiempo de GPU/cuota.
+    max_context_chars = 6000
+    if len(contexto) > max_context_chars:
+        contexto = contexto[:max_context_chars] + "\n[... contexto recortado ...]"
 
     system = (
         "Eres un asistente tributario para Perú. "
@@ -57,12 +62,15 @@ RESPUESTA:"""
     model.to(device)
     inputs = tokenizer([text], return_tensors="pt").to(device)
 
+    max_new_tokens = min(max(int(max_tokens), 64), 500)
+    do_sample = float(temperature) > 0
+
     with torch.no_grad():
         output_ids = model.generate(
             **inputs,
-            max_new_tokens=int(max_tokens),
-            temperature=float(temperature) if float(temperature) > 0 else None,
-            do_sample=float(temperature) > 0,
+            max_new_tokens=max_new_tokens,
+            temperature=float(temperature) if do_sample else None,
+            do_sample=do_sample,
         )
 
     generated = output_ids[0][inputs["input_ids"].shape[-1]:]
@@ -74,7 +82,7 @@ demo = gr.Interface(
     inputs=[
         gr.Textbox(label="Pregunta", lines=2),
         gr.Textbox(label="Contexto (lo que encontró el RAG)", lines=12),
-        gr.Slider(64, 1024, value=500, step=32, label="Máximo de tokens"),
+        gr.Slider(64, 500, value=350, step=32, label="Máximo de tokens"),
         gr.Slider(0.0, 1.0, value=0.1, step=0.05, label="Temperature"),
     ],
     outputs=gr.Textbox(label="Respuesta", lines=10),
