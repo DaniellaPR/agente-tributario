@@ -72,6 +72,19 @@ def _parse_row(content: str, month: int, year: int) -> list[dict[str, Any]] | No
     return result
 
 
+def _build_answer(question: str, month: int, year: int, digit: int | None, dates: list[dict[str, Any]]) -> str:
+    month_name = list(MONTHS)[month - 1]
+    header = f"Según el Cronograma de Obligaciones Mensuales de SUNAT para {year}, el vencimiento de {month_name} {year}"
+    if digit is None:
+        parts = [f"{label}: {date['label']}" for label, date in zip(COLUMN_LABELS, dates)]
+        return header + " es:\n- " + "\n- ".join(parts) + "\n\n¿Cuál es el último dígito de tu RUC?"
+    date = dates[DIGIT_TO_COLUMN[digit]]
+    return (
+        f"{header} para los RUC que terminan en {digit} "
+        f"({COLUMN_LABELS[DIGIT_TO_COLUMN[digit]]}) es el {date['label']}."
+    )
+
+
 def resolve_cronograma(question: str, chunks: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Devuelve una respuesta exacta cuando la pregunta es sobre vencimientos por RUC."""
     low = question.lower()
@@ -83,27 +96,34 @@ def resolve_cronograma(question: str, chunks: list[dict[str, Any]]) -> dict[str,
     if month is None or year is None:
         return None
 
+    # 1) Intentar chunk por chunk.
     for chunk in chunks:
         content = chunk.get("content") or ""
         dates = _parse_row(content, month, year)
         if not dates:
             continue
-
-        month_name = list(MONTHS)[month - 1]
-        header = f"Según el Cronograma de Obligaciones Mensuales de SUNAT para {year}, el vencimiento de {month_name} {year}"
-        if digit is None:
-            parts = [f"{label}: {date['label']}" for label, date in zip(COLUMN_LABELS, dates)]
-            answer = header + " es:\n- " + "\n- ".join(parts) + "\n\n¿Cuál es el último dígito de tu RUC?"
-        else:
-            date = dates[DIGIT_TO_COLUMN[digit]]
-            answer = (
-                f"{header} para los RUC que terminan en {digit} "
-                f"({COLUMN_LABELS[DIGIT_TO_COLUMN[digit]]}) es el {date['label']}."
-            )
         return {
-            "answer": answer,
+            "answer": _build_answer(question, month, year, digit, dates),
             "chunk": chunk,
             "source_url": chunk.get("document_url") or chunk.get("source_url"),
             "source_name": chunk.get("source_name"),
         }
+
+    # 2) Si la fila quedó partida entre chunks, probar con el texto combinado.
+    combined = "\n".join((c.get("content") or "") for c in chunks)
+    dates = _parse_row(combined, month, year)
+    if dates:
+        # usar el chunk del cronograma si existe, si no el primero
+        chosen = next(
+            (c for c in chunks if "cronograma" in ((c.get("document_title") or "").lower() + (c.get("document_url") or "").lower())),
+            chunks[0] if chunks else {},
+        )
+        return {
+            "answer": _build_answer(question, month, year, digit, dates),
+            "chunk": chosen,
+            "source_url": chosen.get("document_url") or chosen.get("source_url"),
+            "source_name": chosen.get("source_name"),
+        }
+
+    print(f"[chat] cronograma no resuelto por regla (mes={month}, año={year}, digito={digit}, chunks={len(chunks)})")
     return None
