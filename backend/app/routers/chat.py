@@ -188,10 +188,21 @@ def _find_relevant_chunks(conn, question: str, limit: int, user_id: int | None) 
 
 
 def _source_link_answer(conn, question: str) -> dict[str, Any] | None:
-    """Respuestas directas cuando piden el enlace/página de una fuente conocida."""
+    """Respuestas directas cuando piden solo el enlace/página de una fuente conocida."""
     low = question.lower()
     asks_link = any(w in low for w in ("pagina", "página", "link", "enlace", "web", "donde", "dónde", "sitio", "url"))
     if not asks_link:
+        return None
+    # Si además pide contenido, dejar que responda el flujo normal con RAG.
+    content_intent = any(
+        w in low
+        for w in (
+            "que publica", "qué publica", "que dice", "qué dice", "informacion", "información",
+            "resolucion", "resolución", "resoluciones", "norma", "normas", "cronograma",
+            "tipo de cambio", "igv", "vencimiento", "declar", "cuanto", "cuánto", "cuando", "cuándo",
+        )
+    )
+    if content_intent:
         return None
     targets = [
         ("tribunal fiscal", "%tribunal fiscal%"),
