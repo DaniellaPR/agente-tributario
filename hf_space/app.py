@@ -1,0 +1,89 @@
+﻿import os
+
+import gradio as gr
+import spaces
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+MODEL_ID = os.getenv("MODEL_ID", "Qwen/Qwen3-4B-Instruct-2507")
+
+# Se carga en CPU. ZeroGPU asigna GPU solo cuando se ejecuta una consulta.
+tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
+model = AutoModelForCausalLM.from_pretrained(
+    MODEL_ID,
+    torch_dtype="auto",
+)
+
+
+@spaces.GPU(duration=120)
+def responder(pregunta, contexto="", max_tokens=500, temperature=0.1):
+    """Genera una respuesta usando solo el contexto recibido."""
+    pregunta = (pregunta or "").strip()
+    contexto = (contexto or "").strip()
+    if not pregunta:
+        return "Escribe una pregunta."
+
+    system = (
+        "Eres un asistente tributario para Perú. "
+        "Responde solo con base en el contexto entregado. "
+        "No inventes datos, fechas, montos ni normas. "
+        "Si el contexto no alcanza, dilo con claridad. "
+        "Copia fechas y números exactamente como aparecen en el contexto. "
+        "Responde en español, claro y directo."
+    )
+
+    user = f"""CONTEXTO:
+{contexto if contexto else "(sin contexto)"}
+
+PREGUNTA:
+{pregunta}
+
+RESPUESTA:"""
+
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+    ]
+
+    text = tokenizer.apply_chat_template(
+        messages,
+        tokenize=False,
+        add_generation_prompt=True,
+        enable_thinking=False,
+    )
+    inputs = tokenizer([text], return_tensors="pt").to(model.device)
+
+    with torch.no_grad():
+        output_ids = model.generate(
+            **inputs,
+            max_new_tokens=int(max_tokens),
+            temperature=float(temperature) if float(temperature) > 0 else None,
+            do_sample=float(temperature) > 0,
+        )
+
+    generated = output_ids[0][inputs["input_ids"].shape[-1]:]
+    return tokenizer.decode(generated, skip_special_tokens=True).strip()
+
+
+demo = gr.Interface(
+    fn=responder,
+    inputs=[
+        gr.Textbox(label="Pregunta", lines=2),
+        gr.Textbox(label="Contexto (lo que encontró el RAG)", lines=12),
+        gr.Slider(64, 1024, value=500, step=32, label="Máximo de tokens"),
+        gr.Slider(0.0, 1.0, value=0.1, step=0.05, label="Temperature"),
+    ],
+    outputs=gr.Textbox(label="Respuesta", lines=10),
+    title="Agente Tributario - Modelo propio (Qwen3 4B)",
+    description=(
+        "Modelo propio (Qwen3 4B, licencia Apache 2.0). "
+        "Responde usando el contexto que le entrega el sistema."
+    ),
+    examples=[
+        ["¿Cuál es la tasa del IGV en Perú?", "El IGV grava la venta de bienes y servicios. La tasa es 18% (IGV 16% + IPM 2%). Fuente: SUNAT."],
+    ],
+    api_name="responder",
+)
+
+if __name__ == "__main__":
+    demo.launch()
