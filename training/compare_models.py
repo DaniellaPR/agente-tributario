@@ -76,15 +76,31 @@ def ask_hf_space(question: str, context: str) -> str:
     )
     stream.raise_for_status()
     result = None
+    event_name = None
     for line in stream.iter_lines(decode_unicode=True):
-        if line and line.startswith("data:"):
+        if not line:
+            continue
+        if line.startswith("event:"):
+            event_name = line.split(":", 1)[1].strip()
+            continue
+        if line.startswith("data:"):
             payload = line[5:].strip()
             try:
-                result = json.loads(payload)
+                data = json.loads(payload)
             except Exception:
-                pass
+                data = payload
+            if event_name == "complete":
+                result = data
+            elif event_name == "error":
+                return f"(error HF: {data})"
+            elif event_name is None:
+                # compatibilidad por si no llega el nombre del evento
+                result = data
+
     if isinstance(result, list) and result:
         return str(result[0]).strip()
+    if result is None:
+        return "(sin respuesta del Space: puede estar en cola, dormido o sin cuota ZeroGPU)"
     return str(result)
 
 
