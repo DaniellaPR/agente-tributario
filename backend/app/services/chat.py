@@ -32,7 +32,7 @@ def _generate_with_hf(question: str, chunks: list[dict[str, Any]]) -> str | None
     if (settings.hf_token or "").strip():
         headers["X-HF-Authorization"] = f"Bearer {settings.hf_token.strip()}"
 
-    payload = {"data": [question, _build_context(chunks), 500, 0.1]}
+    payload = {"data": [question, _build_context(chunks), 350, 0.1]}
     timeout = httpx.Timeout(max(settings.request_timeout_ms / 1000, 120))
 
     try:
