@@ -28,12 +28,18 @@ def _question_data(question: str) -> tuple[int | None, int | None, int | None]:
         r"(?:último\s+(?:dígito|numero|número)\s+(?:del\s+)?ruc|(?:el\s+)?ruc)\s*(?:termina(?:do)?\s+en|termina\s+en|es|de)\s*(\d)",
         r"(?:dígito|digito)\s*(\d)",
         r"\b(?:termina|terminado)\s+en\s*(\d)",
+        r"\b(?:es|seria|sería)\s*(\d)\b",
     ]
     for pattern in patterns:
         match = re.search(pattern, low)
         if match:
             digit = int(match.group(1))
             break
+    # Seguimiento corto: el usuario respondió solo con el dígito ("4").
+    if digit is None:
+        plain = low.strip().rstrip(".!")
+        if re.fullmatch(r"\d", plain):
+            digit = int(plain)
     return month, year, digit
 
 
