@@ -187,6 +187,78 @@ def _find_relevant_chunks(conn, question: str, limit: int, user_id: int | None) 
     return selected
 
 
+def _source_link_answer(conn, question: str) -> dict[str, Any] | None:
+    """Respuestas directas cuando piden el enlace/página de una fuente conocida."""
+    low = question.lower()
+    asks_link = any(w in low for w in ("pagina", "página", "link", "enlace", "web", "donde", "dónde", "sitio", "url"))
+    if not asks_link:
+        return None
+    targets = [
+        ("tribunal fiscal", "%tribunal fiscal%"),
+        ("sunat", "%sunat%"),
+        ("sbs", "%sbs%"),
+        ("el peruano", "%peruano%"),
+        ("congreso", "%congreso%"),
+    ]
+    name_filter = next((pattern for key, pattern in targets if key in low), None)
+    if not name_filter:
+        return None
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT name, url
+            FROM sources
+            WHERE is_active = TRUE AND (name ILIKE %s OR url ILIKE %s)
+            ORDER BY (last_status = 'ok') DESC, id
+            LIMIT 1
+            """,
+            (name_filter, name_filter),
+        )
+        row = cur.fetchone()
+    if not row:
+        return None
+    return {
+        "answer": f"La página oficial de {row['name']} es: {row['url']}",
+        "source_name": row["name"],
+        "source_url": row["url"],
+    }
+
+
+def _cronograma_from_db(conn, question: str) -> dict[str, Any] | None:
+    """Busca el cronograma directamente en BD cuando la pregunta es de vencimientos."""
+    low = question.lower()
+    if not any(w in low for w in ("declar", "vencim", "cronograma", "obligac", "compras", "ventas")):
+        return None
+    # Solo intentar si la pregunta trae mes y año (evita falsos positivos).
+    if not re.search(r"\b(20\d{2})\b", low):
+        return None
+    month_names = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+    if not any(m in low for m in month_names):
+        return None
+
+    with conn.cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT {SELECT_COLUMNS}
+            FROM chunks c
+            JOIN documents d ON d.id = c.document_id
+            LEFT JOIN sources s ON s.id = c.source_id
+            WHERE d.is_active = TRUE
+              AND (
+                d.url ILIKE '%cObligacionMensual%'
+                OR d.title ILIKE '%cronograma%obligaciones%mensuales%'
+                OR d.title ILIKE '%calendario de vencimientos%'
+              )
+            ORDER BY d.fetched_at DESC, c.chunk_index
+            LIMIT 20
+            """
+        )
+        rows = cur.fetchall()
+    if not rows:
+        return None
+    return resolve_cronograma(question, rows)
+
+
 @router.post("/chat")
 def chat(payload: ChatRequest, user: dict[str, Any] = Depends(get_current_user)):
     question = payload.message.strip()
@@ -238,57 +310,92 @@ def chat(payload: ChatRequest, user: dict[str, Any] = Depends(get_current_user))
                 (conversation_id, question),
             )
 
-        chunks = _find_relevant_chunks(conn, question, settings.max_context_chunks, user_id)
-
-        if not chunks:
-            answer = (
-                "No encontré información en las fuentes disponibles para responder con seguridad. "
-                "Puedo ayudarte mejor si la pregunta está relacionada con las fuentes cargadas o si se actualizan las fuentes."
-            )
-            sources: list[dict[str, Any]] = []
+        # Respuesta directa para preguntas de enlace/página de una fuente conocida.
+        direct = _source_link_answer(conn, question)
+        if direct:
+            answer = direct["answer"]
+            sources = [{"name": direct["source_name"], "url": direct["source_url"], "document_title": None, "fetched_at": None}]
+            chunks = []
         else:
-            # Respuesta basada en evidencia encontrada (sin inventar).
-            sources = []
-            seen = set()
-            for c in chunks:
-                url = c["document_url"] or c["source_url"]
-                if url in seen:
-                    continue
-                seen.add(url)
-                sources.append(
-                    {
-                        "name": c["source_name"],
-                        "url": url,
-                        "document_title": c["document_title"],
-                        "fetched_at": c["fetched_at"].isoformat() if c["fetched_at"] else None,
-                    }
-                )
-
-            # Para cronogramas la fecha se lee directo de la tabla: el modelo suele
-            # confundir columnas o filas y puede dar una fecha equivocada.
-            resolved = resolve_cronograma(question, chunks)
+            # Para cronogramas, buscar directo en BD (más confiable que depender del RAG).
+            resolved = _cronograma_from_db(conn, question)
             if resolved:
-                answer = resolved["answer"]
                 c = resolved["chunk"]
                 url = c.get("document_url") or c.get("source_url")
-                sources = [
-                    {
-                        "name": c.get("source_name"),
-                        "url": url,
-                        "document_title": c.get("document_title"),
-                        "fetched_at": c["fetched_at"].isoformat() if c.get("fetched_at") else None,
-                    }
-                ]
+                answer = resolved["answer"]
+                sources = [{"name": c.get("source_name"), "url": url, "document_title": c.get("document_title"), "fetched_at": c["fetched_at"].isoformat() if c.get("fetched_at") else None}]
+                chunks = [c]
                 print("[chat] fecha tomada directamente del cronograma de SUNAT")
             else:
-                model_answer = generate_answer(question, chunks)
-                if model_answer:
-                    answer = model_answer
-                else:
+                # Seguimiento corto tipo "es 4" / "termina en 4": usar la pregunta anterior.
+                effective_question = question
+                if len(question.strip()) <= 30:
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            """
+                            SELECT role, content FROM messages
+                            WHERE conversation_id = %s
+                            ORDER BY id DESC
+                            LIMIT 6
+                            """,
+                            (conversation_id,),
+                        )
+                        recent = list(reversed(cur.fetchall()))
+                    last_user = next((m["content"] for m in reversed(recent) if m["role"] == "user" and m["content"] != question), None)
+                    if last_user:
+                        effective_question = f"{last_user}\n\nDato adicional del usuario: {question}"
+                        print(f"[chat] seguimiento detectado: {effective_question[:180]}")
+
+                chunks = _find_relevant_chunks(conn, effective_question, settings.max_context_chunks, user_id)
+
+                if not chunks:
                     answer = (
-                        "Encontré información relacionada en las fuentes cargadas, pero no pude redactar una respuesta completa en este momento. "
-                        "Te comparto las fuentes relacionadas para que puedas revisarlas:"
+                        "No encontré información en las fuentes disponibles para responder con seguridad. "
+                        "Puedo ayudarte mejor si la pregunta está relacionada con las fuentes cargadas o si se actualizan las fuentes."
                     )
+                    sources = []
+                else:
+                    # Respuesta basada en evidencia encontrada (sin inventar).
+                    sources = []
+                    seen = set()
+                    for c in chunks:
+                        url = c["document_url"] or c["source_url"]
+                        if url in seen:
+                            continue
+                        seen.add(url)
+                        sources.append(
+                            {
+                                "name": c["source_name"],
+                                "url": url,
+                                "document_title": c["document_title"],
+                                "fetched_at": c["fetched_at"].isoformat() if c["fetched_at"] else None,
+                            }
+                        )
+
+                    # Intento determinístico por si el cronograma llegó por RAG.
+                    resolved = resolve_cronograma(effective_question, chunks)
+                    if resolved:
+                        answer = resolved["answer"]
+                        c = resolved["chunk"]
+                        url = c.get("document_url") or c.get("source_url")
+                        sources = [
+                            {
+                                "name": c.get("source_name"),
+                                "url": url,
+                                "document_title": c.get("document_title"),
+                                "fetched_at": c["fetched_at"].isoformat() if c.get("fetched_at") else None,
+                            }
+                        ]
+                        print("[chat] fecha tomada directamente del cronograma de SUNAT (fallback RAG)")
+                    else:
+                        model_answer = generate_answer(effective_question, chunks)
+                        if model_answer:
+                            answer = model_answer
+                        else:
+                            answer = (
+                                "Encontré información relacionada en las fuentes cargadas, pero no pude redactar una respuesta completa en este momento. "
+                                "Te comparto las fuentes relacionadas para que puedas revisarlas:"
+                            )
 
         with conn.cursor() as cur:
             cur.execute(
